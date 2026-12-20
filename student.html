@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; connect-src https://*.supabase.co; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>Admissions · Roopa n Gowda Beauty Academy</title>
+<style>
+:root{--ink:#302721;--muted:#786d65;--rose:#985040;--bg:#f7f2ec;--line:#e6dcd3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,sans-serif}header{padding:24px 20px;background:#2d2522;color:#fff}header>div{max-width:760px;margin:auto;display:flex;gap:13px;align-items:center}.mark{height:48px;width:48px;display:grid;place-items:center;border-radius:12px;background:#b56b56;font:bold 23px Georgia}header strong{display:block;font-size:17px}header small{opacity:.7}main{max-width:760px;margin:auto;padding:24px 16px 50px}h1,h2,p{margin:0}h1{font:700 clamp(28px,5vw,40px)/1.15 Georgia,serif;letter-spacing:-.03em}h2{font-size:20px}p{color:var(--muted)}.stack{display:grid;gap:16px}.card{background:white;border:1px solid var(--line);padding:22px;border-radius:18px;box-shadow:0 5px 18px #32241909}.eyebrow{font-size:12px;font-weight:700;color:var(--rose);letter-spacing:.1em;text-transform:uppercase}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.course{position:relative;display:flex;align-items:flex-start;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:#fff}.course:has(input:checked){border:2px solid var(--rose);padding:15px;background:#fcf6f3}.course strong{display:block}.course span{display:block;color:var(--rose);font-size:20px;font-weight:750;margin-top:8px}.course input{width:auto;margin:5px 0}.field label{font-weight:650;font-size:13px;display:block;margin-bottom:5px}input,textarea,button{font:inherit}input:not([type=radio]):not([type=checkbox]),textarea{width:100%;border:1px solid #d6cbc2;border-radius:10px;padding:12px;background:white;color:var(--ink);min-width:0}button{cursor:pointer;background:var(--rose);color:white;border:1px solid var(--rose);font-weight:700;padding:13px 16px;border-radius:10px}button.secondary{background:white;border-color:var(--line);color:var(--ink)}button:disabled{opacity:.55;cursor:not-allowed}input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}.notice{background:#fbefda;color:#765322;padding:14px;border-radius:10px;font-size:14px}.success{background:#e8f4eb;color:#245d3c;overflow-wrap:anywhere}.error{background:#fae9e5;color:#a13e32}.small{font-size:12px}.check{display:flex;gap:9px;align-items:flex-start;font-size:14px}.check input{margin-top:5px}.qr{width:min(220px,100%);object-fit:contain;border:1px solid var(--line);border-radius:8px}.reference{padding:12px;background:#f4f1ee;border-radius:8px;overflow-wrap:anywhere;font-family:monospace}[hidden]{display:none!important}@media(max-width:540px){.grid{grid-template-columns:1fr}.card{padding:17px}main{padding:17px 12px 40px}}
+</style></head><body>
+<header><div><div class="mark">RG</div><div><strong id="academy">Roopa n Gowda</strong><small>Beauty Academy · Student admissions</small></div></div></header>
+<main class="stack">
+<section class="stack"><div class="eyebrow">New student admissions</div><h1>Start your beauty career.</h1><p>Choose your course and submit an application. The academy will review your request.</p></section>
+<div id="banner" class="notice" role="status">Loading admissions…</div>
+<form id="application" class="stack" hidden>
+<section class="card stack"><h2>Choose your course</h2><div class="grid"><label class="course"><input type="radio" name="course" value="1" checked required><div><strong id="course1"></strong><span id="fee1"></span></div></label><label class="course"><input type="radio" name="course" value="2" required><div><strong id="course2"></strong><span id="fee2"></span></div></label></div><p>Booking advance: <strong id="advance"></strong></p></section>
+<section class="card stack"><h2>Your details</h2><div class="field"><label for="name">Full name *</label><input id="name" name="name" autocomplete="name" maxlength="100" minlength="2" required placeholder="Enter full name"></div><div class="field"><label for="phone">Mobile number *</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="20" required placeholder="10-digit mobile number"></div><div class="field"><label for="batch">Preferred batch</label><input id="batch" name="batch" maxlength="100" placeholder="Morning / afternoon / preferred date"></div><div class="field"><label for="photo">Student photo (optional)</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp"><p class="small">JPG, PNG or WebP. Max 300 KB. No ID documents.</p></div><div class="field"><label for="notes">Anything you'd like us to know?</label><textarea id="notes" name="notes" rows="3" maxlength="500" placeholder="Optional"></textarea></div></section>
+<section class="card stack"><h2>Booking payment</h2><p id="paymentText">Payment is optional at application time.</p><img id="qr" class="qr" alt="Academy business UPI QR" hidden><div id="upiBox" class="stack" hidden><div><strong>UPI ID</strong><p id="upi"></p></div><button type="button" class="secondary" id="copyUpi">Copy UPI ID</button></div><div class="field"><label for="utr">Transaction reference / UTR (if already paid)</label><input id="utr" name="utr" maxlength="80" placeholder="Optional"></div><p class="small">A transaction reference does not confirm payment. Academy staff verify it manually. Do not share PINs, OTPs or bank login details.</p></section>
+<section class="card stack"><label class="check"><input name="consent" type="checkbox" required><span>I agree that the academy may use these details to review my application and contact me about admission. I will contact the academy to request corrections or removal.</span></label><div id="error" class="notice error" role="alert" hidden></div><button id="submit" type="submit">Submit admission request</button></section>
+</form>
+<section id="receipt" class="card stack" hidden><h2 id="receiptTitle">Request received</h2><p id="receiptText"></p><div class="reference" id="ref"></div><button class="secondary" id="copyRef" type="button">Copy reference</button><button class="secondary" id="newRequest" type="button">New application</button></section>
+<section id="statusSection" class="card stack" hidden><h2>Check application status</h2><p>Enter the private reference from your submission.</p><form id="statusForm" class="stack"><div class="field"><label for="statusRef">Application reference</label><input id="statusRef" type="text" required maxlength="64" placeholder="Paste reference"></div><button class="secondary" type="submit">Check status</button></form><div id="statusResult" class="notice" role="status" hidden></div></section>
+<p class="small">Only the academy administrator should access submissions. An admission request is not a guaranteed seat or payment receipt.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), money=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v));
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let demo=true,client=null,portal='',cfg=null,receiptRef='';
+function safeKey(k){if(k.startsWith('sb_publishable_'))return true;try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon'}catch{return false}}
+function msg(id,text,style=''){const x=$(id);x.textContent=text;x.className='notice '+style;x.hidden=!text}
+function showForm(c){
+ cfg=c;$('academy').textContent=c.academy;
+ for(const k of ['course1','course2'])$(k).textContent=c[k];
+ for(const k of ['fee1','fee2','advance'])$(k).textContent=money(c[k]);
+ if(!demo&&c.qr&&/^data:image\/(jpeg|png|webp);base64,/.test(c.qr)){$('qr').src=c.qr;$('qr').hidden=false}
+ if(!demo&&c.upi){$('upi').textContent=c.upi;$('upiBox').hidden=false}
+ $('paymentText').textContent=demo?'Preview only — do not send any payment.':c.qr||c.upi?'If you wish to pay the booking advance, verify the merchant details with the academy first.':'Contact the academy for payment instructions. You can apply without payment.';
+ $('application').hidden=false;$('statusSection').hidden=false;
+}
+function preview(){
+ demo=true;msg('banner','DEMO ONLY · Try with fictional details. Nothing is sent or saved. Do not make a payment.');
+ $('name').value='Demo Applicant';$('phone').value='9000000000';$('photo').disabled=true;
+ showForm({academy:'Roopa n Gowda Beauty Zone',course1:'Package 1 — Professional Makeup',course2:'Package 2 — Advanced Makeup & Hair',fee1:35000,fee2:50000,advance:2000});
+}
+async function start(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ if(!params.get('portal')){preview();return}
+ try{
+  if(location.hostname.endsWith('github.io'))throw Error('Real admissions are not enabled on GitHub Pages. Contact the academy for its official student link.');
+  portal=params.get('portal');const u=new URL(params.get('url')), key=params.get('key')||'';
+  if(!uuid.test(portal)||u.protocol!=='https:'||!/^([a-z0-9-]+)\.supabase\.co$/.test(u.hostname)||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||!safeKey(key))throw Error('This admission link is invalid.');
+  if(!window.supabase)throw Error('Unable to load admissions. Check your internet connection.');
+  client=window.supabase.createClient(u.origin,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const r=await client.rpc('academy_portal_info',{p_portal:portal});
+  if(r.error||!r.data)throw Error('Admissions are currently unavailable. Contact the academy.');
+  demo=false;msg('banner','');showForm(r.data);
+ }catch(e){msg('banner',e.message,'error')}
+}
+function readPhoto(){
+ const f=$('photo').files[0];if(!f)return Promise.resolve('');
+ if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>300000)throw Error('Photo must be JPG, PNG or WebP, up to 300 KB.');
+ return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Could not read photo.'));reader.readAsDataURL(f)})
+}
+$('application').onsubmit=async e=>{
+ e.preventDefault();$('submit').disabled=true;msg('error','');
+ try{
+  const f=new FormData(e.target),phone=String(f.get('phone')).replace(/\D/g,'');
+  if(phone.length<10||phone.length>15)throw Error('Enter a valid mobile number.');
+  if(demo){receiptRef='DEMO-ONLY';$('receiptTitle').textContent='Demo application complete';$('receiptText').textContent='This is only a preview. No application was sent to the administrator.'}
+  else{
+   const r=await client.rpc('academy_submit_request',{p_portal:portal,p_name:String(f.get('name')).trim(),p_phone:phone,p_course:Number(f.get('course')),p_batch:f.get('batch'),p_notes:f.get('notes'),p_photo:await readPhoto(),p_utr:f.get('utr'),p_consent:!!f.get('consent')});
+   if(r.error)throw Error(r.error.message||'Submission could not be confirmed. Contact the academy before retrying.');
+   if(!uuid.test(r.data||''))throw Error('Submission could not be confirmed. Contact the academy before retrying.');
+   receiptRef=r.data;$('receiptTitle').textContent='Admission request received';$('receiptText').textContent='Your application is pending review. Save this private reference to check your status.';
+   $('statusRef').value=receiptRef;
+  }
+  $('ref').textContent=receiptRef;$('application').reset();$('application').hidden=true;$('receipt').hidden=false;$('receipt').scrollIntoView({behavior:'smooth'});
+ }catch(err){msg('error',err.message||'Something went wrong.','error')}finally{$('submit').disabled=false}
+};
+$('statusForm').onsubmit=async e=>{e.preventDefault();const ref=$('statusRef').value.trim();if(demo){msg('statusResult','Demo only — real status lookup requires a connected database.');return}if(!uuid.test(ref)){msg('statusResult','Enter your complete application reference.','error');return}try{const r=await client.rpc('academy_request_status',{p_portal:portal,p_request:ref});if(r.error)throw r.error;msg('statusResult',r.data?'Application status: '+r.data:'Reference not found.',r.data==='Approved'?'success':'')}catch{msg('statusResult','Unable to check status. Try again later.','error')}};
+async function copy(value,id){try{await navigator.clipboard.writeText(value);$(id).textContent='Copied'}catch{alert('Please select and copy the displayed text manually.')}}
+$('copyRef').onclick=()=>copy(receiptRef,'copyRef');$('copyUpi').onclick=()=>copy(cfg.upi,'copyUpi');$('newRequest').onclick=()=>{$('receipt').hidden=true;$('application').hidden=false;if(demo){$('name').value='Demo Applicant';$('phone').value='9000000000'}};
+start();
+</script></body></html>

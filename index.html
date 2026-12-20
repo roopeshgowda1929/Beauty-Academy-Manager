@@ -14,7 +14,7 @@
 <div id="authmsg" role="status" class="notice" hidden></div>
 <form id="connectForm" class="stack"><div class="field"><label for="url">Supabase Project URL</label><input id="url" type="url" placeholder="https://project-ref.supabase.co" required autocomplete="off"></div><div class="field"><label for="key">Publishable API key</label><input id="key" placeholder="sb_publishable_…" required autocomplete="off"><p class="muted">Use only the public publishable key, never a secret or service-role key.</p></div><button class="btn primary" type="submit">Connect database</button></form>
 <form id="loginForm" class="stack" hidden><div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="username"></div><div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div><button class="btn primary" type="submit">Sign in</button><button class="btn" type="button" id="changeConnection">Change database</button></form>
-<button class="btn" id="demoBtn">Explore demo mode</button><p class="muted small">Demo uses fictional data and does not retain changes. Real records require database setup and an authenticated account.</p>
+<button class="btn" id="demoBtn">Explore demo mode</button><p class="muted small">Demo uses fictional data and does not retain changes. Real login and student records require suitable business hosting and a configured private database.</p>
 </div></section>
 <div id="shell" class="shell" hidden><aside class="sidebar">
 <div class="brand"><div class="brandmark">RG</div><div><strong>Roopa n Gowda</strong><small>ACADEMY MANAGER</small></div></div>
@@ -36,7 +36,7 @@ const clean=v=>String(v||'').trim();
 const defaults=()=>({settings:{academy:'Roopa n Gowda Beauty Zone',upi:'',qr:''},students:[],batches:[],payments:[],enquiries:[],attendance:[]});
 let data=defaults(),revision=0,client=null,user=null,demo=false,busy=false,screen='overview',modalHandler=null,refreshing=false,dirty=false;
 let attendanceDate=iso(),attendanceBatch='',studentFilter='',paymentFilter='',enquiryFilter='All',noticeTimer;
-const pages=[['overview','◈','Overview'],['students','♙','Students'],['enquiries','✉','Enquiries'],['batches','▤','Batches'],['payments','₹','Payments'],['attendance','✓','Attendance'],['settings','⚙','Settings']];
+const pages=[['overview','◈','Overview'],['students','♙','Students'],['requests','✉','Admissions'],['enquiries','✉','Enquiries'],['batches','▤','Batches'],['payments','₹','Payments'],['attendance','✓','Attendance'],['settings','⚙','Settings']];
 const courses=['Professional Makeup','Basic to Advanced Makeup','Hair Styling','Nail Art','Self Grooming','Other'];
 const statuses=['New','Contacted','Follow-up','Converted','Not interested'];
 function student(id){return data.students.find(s=>s.id===id)}
@@ -63,7 +63,7 @@ function isKeySafe(k){if(k.startsWith('sb_publishable_'))return true;try{const r
 function validUrl(v){const u=new URL(v);if(u.protocol!=='https:'||!/^([a-z0-9-]+)\.supabase\.co$/.test(u.hostname)||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash)throw Error('Enter your HTTPS Supabase project URL.');return u.origin}
 function readConfig(){try{return JSON.parse(localStorage.getItem('academy-cloud-config-v1'))}catch{return null}}
 function chooseConnection(show){$('connectForm').hidden=!show;$('loginForm').hidden=show;authMsg('')}
-async function connect(config){if(!window.supabase?.createClient)throw Error('Cloud library could not load. Check your internet connection and refresh.');const url=validUrl(config.url),key=clean(config.key);if(!isKeySafe(key))throw Error('Use a publishable key or an anon key. Never enter a secret key.');
+async function connect(config){if(location.hostname.endsWith('github.io'))throw Error('GitHub Pages is for demo only. Use appropriate business hosting for real login and student data.');if(!window.supabase?.createClient)throw Error('Cloud library could not load. Check your internet connection and refresh.');const url=validUrl(config.url),key=clean(config.key);if(!isKeySafe(key))throw Error('Use a publishable key or an anon key. Never enter a secret key.');
 client=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'academy-session-'+new URL(url).hostname}});
 chooseConnection(false);const {data:sessionData,error}=await client.auth.getSession();if(error)throw error;if(sessionData.session){const r=await client.auth.getUser();if(!r.error&&r.data.user){user=r.data.user;await enterCloud()}}}
 $('connectForm').onsubmit=async e=>{e.preventDefault();const cfg={url:clean($('url').value),key:clean($('key').value)};try{await connect(cfg);localStorage.setItem('academy-cloud-config-v1',JSON.stringify(cfg));if(!user)authMsg('Database connected. Sign in with the account created in Supabase.')}catch(err){authMsg(err.message);chooseConnection(true);authMsg(err.message)}};
@@ -75,7 +75,7 @@ if(!r.data&&create){const add=await client.from('academy_workspaces').insert({ow
 if(!r.data)throw Error('No workspace found.');
 if(!r.data.payload||!['students','batches','payments','enquiries','attendance'].every(k=>Array.isArray(r.data.payload[k])))throw Error('Workspace data format is not supported.');
 return r.data}
-async function enterCloud(){demo=false;try{const r=await readWorkspace(true);revision=r.revision;data=r.payload;openShell()}catch(err){user=null;authMsg('Could not open private workspace. Run schema.sql in your project and try again. '+err.message);throw err}}
+async function enterCloud(){demo=false;try{const r=await readWorkspace(true);revision=r.revision;data=r.payload;await loadRequests();openShell()}catch(err){user=null;authMsg('Could not open private workspace. Run schema.sql in your project and try again. '+err.message);throw err}}
 function openShell(){$('auth').hidden=true;$('shell').hidden=false;$('sessionLabel').textContent=demo?'DEMO · sample data':'Private workspace';$('sessionLabel').className=demo?'demo':'pill green';$('reload').hidden=demo;screen='overview';render();if(demo)showNotice('Demo mode: fictional records only. Changes will disappear when you exit.')}
 async function commit(next){if(busy||refreshing)throw Error('Sync is in progress. Try again in a moment.');busy=true;try{if(demo){data=next;revision++;dirty=false;render();return}
 if(!client||!user)throw Error('Session expired. Sign in again.');
@@ -84,12 +84,12 @@ if(result.error)throw Error('Save could not be confirmed. Sync before retrying. 
 if(!result.data){const current=await readWorkspace();data=current.payload;revision=current.revision;render();throw Error('Another device updated this workspace. Close this form, reopen it and apply your changes again.')}
 data=next;revision=result.data.revision;dirty=false;render();showNotice('Saved and synced.',true)
 }finally{busy=false}}
-async function sync(force=false){if(dirty){if(force)showNotice('Save your current edits before syncing.');return}if(demo||!user||!client||busy||refreshing||$('modal').open)return;refreshing=true;try{const r=await readWorkspace();if(revision!==r.revision){data=r.payload;revision=r.revision;render();showNotice('Latest changes synced.',true)}else if(force)showNotice('Up to date.',true)}catch(err){if(force)showNotice('Sync failed. Check your connection and sign in again if needed.')}finally{refreshing=false}}
+async function sync(force=false){if(dirty){if(force)showNotice('Save your current edits before syncing.');return}if(demo||!user||!client||busy||refreshing||$('modal').open)return;refreshing=true;try{const r=await readWorkspace();const before=JSON.stringify(requests);await loadRequests();if(revision!==r.revision){data=r.payload;revision=r.revision;render();showNotice('Latest changes synced.',true)}else {if(screen==='requests'&&(force||before!==JSON.stringify(requests)))render();if(force)showNotice(requestError||'Up to date.',!requestError)}}catch(err){if(force)showNotice('Sync failed. Check your connection and sign in again if needed.')}finally{refreshing=false}}
 $('reload').onclick=()=>sync(true);setInterval(()=>{if(!document.hidden)sync()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-$('logout').onclick=async()=>{if(busy||refreshing)return;if(dirty&&!confirm('Discard unsaved edits and sign out?'))return;dirty=false;if(!demo&&client){const r=await client.auth.signOut({scope:'local'});if(r.error){showNotice('Sign-out failed. Try again.');return}}user=null;demo=false;data=defaults();revision=0;screen='overview';$('content').innerHTML='';$('shell').hidden=true;$('auth').hidden=false;chooseConnection(!client);$('password').value='';$('email').value=''};
+$('logout').onclick=async()=>{if(busy||refreshing)return;if(dirty&&!confirm('Discard unsaved edits and sign out?'))return;dirty=false;if(!demo&&client){const r=await client.auth.signOut({scope:'local'});if(r.error){showNotice('Sign-out failed. Try again.');return}}user=null;demo=false;portal=null;requests=[];requestError='';data=defaults();revision=0;screen='overview';$('content').innerHTML='';$('shell').hidden=true;$('auth').hidden=false;chooseConnection(!client);$('password').value='';$('email').value=''};
 function demoData(){const d=defaults();const b={id:'db1',name:'Professional Makeup · Batch A',course:'Professional Makeup',start:iso(),end:'',capacity:10,time:'10:00 AM – 1:00 PM'};d.batches=[b];d.students=[{id:'ds1',name:'Demo Student A',phone:'',course:b.course,batchId:b.id,fee:35000,date:iso(),notes:'Fictional demo record',archived:false},{id:'ds2',name:'Demo Student B',phone:'',course:b.course,batchId:b.id,fee:50000,date:iso(),notes:'',archived:false}];d.payments=[{id:'dp1',studentId:'ds1',amount:2000,date:iso(),method:'UPI',ref:'DEMO-001',notes:'Booking advance',recordedAt:new Date().toISOString()}];d.enquiries=[{id:'de1',name:'Demo Enquiry',phone:'',course:'Nail Art',date:iso(),status:'Follow-up',notes:'Fictional demo record'}];return d}
-$('demoBtn').onclick=()=>{demo=true;user=null;data=demoData();revision=0;openShell()};
-function render(){if(!data.settings)data.settings=defaults().settings;$('nav').innerHTML=pages.map(([id,glyph,title])=>'<button class="nav '+(id===screen?'active':'')+'" data-screen="'+id+'"><span>'+glyph+'</span>'+title+'</button>').join('');$('dateLabel').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('screenTitle').textContent=pages.find(p=>p[0]===screen)?.[2]||'Overview';const renderer={overview,students:studentsPage,enquiries:enquiriesPage,batches:batchesPage,payments:paymentsPage,attendance:attendancePage,settings:settingsPage};$('content').innerHTML=renderer[screen]();wireFilters()}
+$('demoBtn').onclick=()=>{demo=true;user=null;data=demoData();portal=null;requestError='';requests=[{id:'demo-request-1',name:'Demo Applicant',phone:'Demo only',course:'Professional Makeup',fee:35000,advance:2000,preferred_batch:'Morning',notes:'Fictional example',utr:'',status:'Pending'}];revision=0;openShell()};
+function render(){if(!data.settings)data.settings=defaults().settings;$('nav').innerHTML=pages.map(([id,glyph,title])=>'<button class="nav '+(id===screen?'active':'')+'" data-screen="'+id+'"><span>'+glyph+'</span>'+title+'</button>').join('');$('dateLabel').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('screenTitle').textContent=pages.find(p=>p[0]===screen)?.[2]||'Overview';const renderer={overview,students:studentsPage,requests:requestsPage,enquiries:enquiriesPage,batches:batchesPage,payments:paymentsPage,attendance:attendancePage,settings:settingsPage};$('content').innerHTML=renderer[screen]();wireFilters()}
 function navTo(id){if(dirty&&!confirm('Discard unsaved changes?'))return;dirty=false;screen=id;render();window.scrollTo({top:0,behavior:'smooth'})}
 function stats(){const st=actives(),fees=n(st.reduce((t,s)=>t+Number(s.fee),0)),due=n(st.reduce((t,s)=>t+balance(s),0)),pending=data.enquiries.filter(e=>!['Converted','Not interested'].includes(e.status)).length;
 return '<div class="stats">'+[['Active students',st.length,'Across all courses'],['Fees collected',money(allPaid()),'Verified payments'],['Pending fees',money(due),'Active students'],['Open enquiries',pending,'Awaiting conversion']].map(a=>'<div class="card stat"><div class="label">'+a[0]+'</div><strong class="tabular">'+a[1]+'</strong><small>'+a[2]+'</small></div>').join('')+'</div>'}
@@ -120,7 +120,81 @@ const fi=$('qrFile').files[0];if(fi){if(!['image/png','image/jpeg','image/webp']
 function download(name,content,type){if(demo){showNotice('Exports are disabled in demo mode.');return}if(!confirm('This export contains private academy data. Save it securely. Continue?'))return;const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function csv(rows){return rows.map(row=>row.map(v=>{let x=String(v??'');if(/^\s*[=+\-@\t\r]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'}).join(',')).join('\r\n')}
 for(const ev of ['input','change'])document.addEventListener(ev,e=>{if(e.target.closest('#settingsForm,#attendanceForm'))dirty=true});
-document.addEventListener('click', e=>{const b=e.target.closest('button[data-act],button[data-screen]');if(!b)return;if(b.dataset.screen){navTo(b.dataset.screen);return}const {act,id}=b.dataset;if(act==='student')studentModal(id);if(act==='enquiry')enquiryModal(id);if(act==='convert')studentModal('',id);if(act==='batch')batchModal(id);if(act==='pay')payModal(id);if(act==='qr')openModal('Business UPI QR',qrMarkup(),null);if(act==='receipt')receiptModal(id);if(act==='printReceipt')window.print();if(act==='goto')navTo(id);if(act==='batchAttend'){attendanceBatch=id;navTo('attendance')}if(act==='exportStudents')download('students-'+iso()+'.csv',csv([['Name','Phone','Course','Batch','Admission date','Agreed Fee','Paid','Balance'],...data.students.map(s=>[s.name,s.phone,s.course,batch(s.batchId)?.name,s.date,s.fee,totalPaid(s.id),balance(s)])]),'text/csv;charset=utf-8');if(act==='exportPayments')download('payments-'+iso()+'.csv',csv([['Receipt ID','Student','Amount','Date','Method','Reference'],...data.payments.map(p=>[p.id,student(p.studentId)?.name,p.amount,p.date,p.method,p.ref])]),'text/csv;charset=utf-8');if(act==='backup')download('academy-private-backup-'+iso()+'.json',JSON.stringify({format:'academy-manager-v1',exportedAt:new Date().toISOString(),payload:data},null,2),'application/json')});
+document.addEventListener('click', e=>{const b=e.target.closest('button[data-act],button[data-screen]');if(!b)return;if(b.dataset.screen){navTo(b.dataset.screen);return}const {act,id}=b.dataset;if(act==='student')studentModal(id);if(act==='portal')portalModal();if(act==='reviewRequest')reviewRequest(id);if(act==='rejectRequest')rejectRequest(id);if(act==='previewStudent')window.open(new URL('student.html',location.href).href,'_blank','noopener,noreferrer');if(act==='copyStudent'){try{navigator.clipboard.writeText(portalLink()).then(()=>showNotice('Student link copied.',true)).catch(()=>openModal('Student link',field('Copy this link','link',portalLink(),'text','readonly',true),null))}catch(err){showNotice(err.message)}}if(act==='enquiry')enquiryModal(id);if(act==='convert')studentModal('',id);if(act==='batch')batchModal(id);if(act==='pay')payModal(id);if(act==='qr')openModal('Business UPI QR',qrMarkup(),null);if(act==='receipt')receiptModal(id);if(act==='printReceipt')window.print();if(act==='goto')navTo(id);if(act==='batchAttend'){attendanceBatch=id;navTo('attendance')}if(act==='exportStudents')download('students-'+iso()+'.csv',csv([['Name','Phone','Course','Batch','Admission date','Agreed Fee','Paid','Balance'],...data.students.map(s=>[s.name,s.phone,s.course,batch(s.batchId)?.name,s.date,s.fee,totalPaid(s.id),balance(s)])]),'text/csv;charset=utf-8');if(act==='exportPayments')download('payments-'+iso()+'.csv',csv([['Receipt ID','Student','Amount','Date','Method','Reference'],...data.payments.map(p=>[p.id,student(p.studentId)?.name,p.amount,p.date,p.method,p.ref])]),'text/csv;charset=utf-8');if(act==='backup')download('academy-private-backup-'+iso()+'.json',JSON.stringify({format:'academy-manager-v1',exportedAt:new Date().toISOString(),payload:data},null,2),'application/json')});
+let portal=null,requests=[],requestError='';
+const portalDefaults=()=>({enabled:false,academy:data.settings.academy,course1:'Package 1 — Professional Makeup',course2:'Package 2 — Advanced Makeup & Hair',fee1:35000,fee2:50000,advance:2000,upi:'',qr:''});
+async function loadRequests(){
+  if(demo)return;
+  try{
+    const [p,r]=await Promise.all([
+      client.from('academy_portals').select('*').eq('owner_id',user.id).maybeSingle(),
+      client.from('academy_admission_requests').select('id,name,phone,course,fee,advance,preferred_batch,notes,utr,status,created_at').eq('owner_id',user.id).order('created_at',{ascending:false}).limit(500)
+    ]);
+    if(p.error||r.error)throw p.error||r.error;
+    portal=p.data;requests=r.data||[];requestError='';
+  }catch(err){requestError='Admissions setup is not ready. Run the updated schema.sql and sync. '+(err.message||'');}
+}
+function portalLink(){
+  const url=new URL('student.html',location.href);
+  url.search='';url.hash='';
+  if(!demo&&portal?.enabled){
+    const c=readConfig();if(!c||!isKeySafe(c.key))throw Error('Reconnect the public API key.');
+    url.hash=new URLSearchParams({portal:portal.portal_id,url:validUrl(c.url),key:c.key}).toString();
+  }
+  return url.href;
+}
+function requestsPage(){
+  const pending=requests.filter(r=>r.status==='Pending').length;
+  return '<div class="stack"><div class="page-head"><div><h2>Admission requests</h2><p class="muted">'+pending+' awaiting review</p></div>'+btn('Portal settings','portal','','primary')+'</div>'+
+    (requestError?'<div class="notice">'+esc(requestError)+'</div>':'')+
+    '<section class="card stack"><div class="row between"><h2>Student admission website</h2>'+pill(demo?'Demo preview':portal?.enabled?'Open':'Closed',portal?.enabled&&!demo?'green':'gold')+'</div><p class="muted">'+(demo?'The preview is fictional and does not send requests to this demo.':portal?.enabled?'Share the student link. Only published course details and optional merchant QR are public.':'Configure the courses and open admissions when your production setup has been verified.')+'</p>'+
+    '<div class="row">'+btn('Open student preview','previewStudent')+(!demo&&portal?.enabled?btn('Copy student link','copyStudent','','primary'):'')+'</div></section>'+
+    '<section class="card stack">'+(requests.length?rowTable(['Applicant','Course','Fees','Status',''],requests.map(r=>['<div class="cellname">'+esc(r.name)+'</div><div class="muted">'+esc(r.phone)+'</div>',esc(r.course),money(r.fee),pill(r.status,r.status==='Approved'?'green':r.status==='Rejected'?'red':'gold'),btn('Review','reviewRequest',r.id,'btn-sm')])):empty('No admission requests yet.'))+'<p class="muted">Admission approval does not confirm UPI payment. Verify payment separately.</p></section></div>';
+}
+function portalModal(){
+ const p=portal||portalDefaults();
+ openModal('Student portal settings','<div class="fields">'+field('Academy name','academy',p.academy,'text','required maxlength="100"',true)+field('Course 1','course1',p.course1,'text','required maxlength="100"',true)+field('Course 1 fee (₹)','fee1',p.fee1,'number','min="0" max="10000000" required step="0.01"',true)+field('Course 2','course2',p.course2,'text','required maxlength="100"',true)+field('Course 2 fee (₹)','fee2',p.fee2,'number','min="0" max="10000000" required step="0.01"',true)+field('Booking advance (₹)','advance',p.advance,'number','min="0" required step="0.01"',true)+'</div><label class="checkline"><input type="checkbox" name="publishPayment" '+(p.upi||p.qr?'checked':'')+'> Publish my merchant UPI ID and QR from Settings on the student page.</label><label class="checkline"><input type="checkbox" name="enabled" '+(p.enabled?'checked':'')+'> Open admissions to anyone with the student link.</label><div class="notice">For real student data, use suitable business hosting, run the updated SQL, and test privacy policies before opening admissions. Never upload personal data or secret keys to GitHub.</div>',async f=>{
+ const next={academy:clean(f.get('academy')),course1:clean(f.get('course1')),course2:clean(f.get('course2')),fee1:n(f.get('fee1')),fee2:n(f.get('fee2')),advance:n(f.get('advance')),enabled:!!f.get('enabled'),upi:f.get('publishPayment')?data.settings.upi:'',qr:f.get('publishPayment')?data.settings.qr:''};
+ if(!next.academy||!next.course1||!next.course2||![next.fee1,next.fee2,next.advance].every(x=>Number.isFinite(x)&&x>=0)||next.advance>Math.min(next.fee1,next.fee2))throw Error('Check course names, fees and booking advance.');
+ if(!demo&&next.enabled&&location.hostname.endsWith('github.io'))throw Error('GitHub Pages is for this demo only. Use suitable business hosting for real admissions.');
+ if(busy||refreshing)throw Error('Sync in progress.');
+ busy=true;try{
+  if(demo){portal={...next,portal_id:'demo'};render();showNotice('Demo settings updated only.',true);return}
+  const r=await client.from('academy_portals').upsert({...next,owner_id:user.id},{onConflict:'owner_id'}).select('*').single();if(r.error)throw r.error;
+  portal=r.data;render();showNotice('Student portal settings saved.',true);
+ }finally{busy=false}
+ },'Save portal');
+}
+async function reviewRequest(id){
+ const r=requests.find(x=>x.id===id);if(!r)return;
+ let photo='';
+ if(!demo){
+  try{const res=await client.from('academy_admission_requests').select('photo').eq('owner_id',user.id).eq('id',id).single();if(res.error)throw res.error;photo=res.data.photo;}catch(e){showNotice('Could not load application: '+e.message);return}
+ }
+ const content='<div class="stack"><div class="row between"><h2>'+esc(r.name)+'</h2>'+pill(r.status)+'</div><p>Phone: '+esc(r.phone)+'</p><p>Course: '+esc(r.course)+' · '+money(r.fee)+'</p><p>Preferred batch: '+esc(r.preferred_batch||'Not specified')+'</p><p>Booking advance: '+money(r.advance)+'</p><p>Claimed UTR: '+esc(r.utr||'None')+'</p><p class="muted">'+esc(r.notes||'No additional notes')+'</p>'+(photo&&/^data:image\/(jpeg|png|webp);base64,/.test(photo)?'<img class="qr" alt="Applicant photo" src="'+esc(photo)+'">':'')+'<div class="notice">Check the bank or merchant app before recording any payment. Approval only creates the student record.</div></div>';
+ if(r.status!=='Pending'){openModal('Application details',content,null);return}
+ openModal('Review admission',content+select('Assign batch','batchId',[['','Select later'],...data.batches.map(b=>[b.id,b.name])],'',true)+btn('Reject request','rejectRequest',id,'danger'),async f=>{
+  const bid=f.get('batchId'),b=batch(bid);
+  if(b&&actives().filter(s=>s.batchId===bid).length>=b.capacity)throw Error('This batch is full.');
+  if(busy||refreshing)throw Error('Sync in progress.');
+  busy=true;try{
+    const item={id:r.id,name:r.name,phone:r.phone,course:r.course,fee:r.fee,date:iso(),batchId:bid,notes:('Admission request. '+(r.notes||'')).slice(0,800),archived:false};
+    if(demo){data.students.push(item);r.status='Approved';revision++}
+    else{const result=await client.rpc('academy_approve_request',{p_request:id,p_revision:revision,p_student:item});if(result.error)throw result.error;const w=await readWorkspace();data=w.payload;revision=w.revision;await loadRequests()}
+    render();showNotice('Admission approved. Record verified payments separately.',true);
+  }finally{busy=false}
+ },'Approve admission');
+}
+async function rejectRequest(id){
+ if(!confirm('Reject this admission request?'))return;
+ if(busy||refreshing)return;busy=true;
+ try{
+  if(demo){requests.find(r=>r.id===id).status='Rejected'}
+  else{const r=await client.from('academy_admission_requests').update({status:'Rejected',decided_at:new Date().toISOString()}).eq('owner_id',user.id).eq('id',id).eq('status','Pending').select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error('Request has already been decided. Sync first.');await loadRequests()}
+  $('modal').close();modalHandler=null;render();showNotice('Admission request rejected.',true);
+ }catch(e){showNotice(e.message)}finally{busy=false}
+}
+
 (async()=>{const c=readConfig();if(c){$('url').value=c.url;$('key').value=c.key;try{await connect(c)}catch(err){chooseConnection(true);authMsg(err.message||'Could not connect.')}}else chooseConnection(true)})();
 </script>
 </body></html>
